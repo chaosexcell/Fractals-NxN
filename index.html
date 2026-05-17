@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>곱셈 프랙탈 생성기</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fb; min-height: 100vh; padding: 2rem; color: #1a1a1a; font-size: 14px; }
+.app { max-width: 1100px; margin: 0 auto; }
+.app-title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+.app-sub { font-size: 13px; color: #666; margin-bottom: 1.5rem; }
+
+.tabs { display: flex; border-bottom: 1px solid #ddd; margin-bottom: 1.25rem; overflow-x: auto; }
+.tab-btn { padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; background: none; border: none; color: #888; border-bottom: 2px solid transparent; white-space: nowrap; transition: color 0.15s, border-color 0.15s; }
+.tab-btn.on { color: #185FA5; border-bottom-color: #185FA5; }
+.tab-btn:hover:not(.on) { color: #333; }
+
+.main { display: grid; grid-template-columns: auto 1fr; gap: 1.25rem; align-items: start; }
+
+.left-panel { background: #fff; border: 1px solid #e0e4ea; border-radius: 12px; padding: 1rem; }
+.plabel { font-size: 11px; font-weight: 600; color: #999; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+
+.cell-grid { display: grid; gap: 3px; margin-bottom: 1rem; user-select: none; }
+.cell { width: var(--cell-px, 28px); height: var(--cell-px, 28px); border-radius: 5px; cursor: pointer; background: #f0f2f5; border: 1px solid #dde0e6; transition: background 0.1s, transform 0.08s; }
+.cell.on { background: #1877c8; border-color: #1560a8; }
+.cell:hover { transform: scale(1.1); border-color: #aaa; }
+.cell:active { transform: scale(0.95); }
+
+.presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 1rem; }
+.preset-btn { font-size: 11px; padding: 4px 9px; cursor: pointer; border: 1px solid #ddd; border-radius: 5px; background: #f5f5f5; color: #666; transition: all 0.1s; }
+.preset-btn:hover { color: #333; border-color: #aaa; background: #eee; }
+
+.clear-btn { width: 100%; padding: 7px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px; background: #f5f5f5; color: #666; font-size: 12px; cursor: pointer; transition: all 0.1s; }
+.clear-btn:hover { color: #333; background: #eee; }
+
+.color-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.color-row label { font-size: 12px; color: #666; flex: 1; }
+.color-row input[type=color] { width: 36px; height: 28px; border-radius: 5px; border: 1px solid #ddd; padding: 2px; cursor: pointer; background: none; }
+
+.gen-btn { width: 100%; padding: 10px; background: #185FA5; color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+.gen-btn:hover { background: #0c447c; }
+.gen-btn:active { transform: scale(0.98); }
+
+.right-panel { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+
+.card { background: #fff; border: 1px solid #e0e4ea; border-radius: 12px; padding: 1rem 1.25rem; }
+.card-title { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 0.75rem; }
+
+/* 3단계를 가로로 균등 배치 - 3단계에 더 넓은 공간 */
+.stages-row { display: grid; grid-template-columns: 1fr 1.3fr 1.9fr; gap: 1rem; align-items: start; }
+.stage-box { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.stage-label { font-size: 11px; font-weight: 600; color: #999; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* 캔버스 컨테이너: 컨테이너 크기에 맞게 canvas stretch */
+.canvas-container {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f8f9fb;
+  border: 1px solid #e8eaf0;
+  border-radius: 8px;
+  padding: 10px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.canvas-container canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.dl-btn { font-size: 11px; padding: 4px 12px; background: #fff; color: #185FA5; border: 1px solid #185FA5; border-radius: 5px; cursor: pointer; transition: background 0.15s; }
+.dl-btn:hover { background: #e8f1fb; }
+
+.stat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stat-table th { font-size: 11px; font-weight: 600; color: #999; text-align: center; padding: 7px 8px; border-bottom: 1px solid #eee; background: #fafafa; }
+.stat-table td { text-align: center; padding: 8px; border-bottom: 1px solid #f0f0f0; color: #1a1a1a; }
+.stat-table tr:last-child td { border-bottom: none; background: #f7f9fc; font-weight: 500; }
+.stat-table td.hi { color: #185FA5; font-weight: 600; }
+
+.dim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.dim-card { background: #f7f9fc; border-radius: 10px; padding: 1rem 1.1rem; }
+.dim-card-title { font-size: 11px; color: #999; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.dim-value { font-size: 28px; font-weight: 600; color: #185FA5; letter-spacing: -0.02em; margin-bottom: 6px; }
+.dim-formula { font-size: 12px; color: #555; line-height: 1.8; }
+.dim-bar { height: 6px; border-radius: 3px; background: #dde4ee; margin-top: 10px; overflow: hidden; }
+.dim-fill { height: 100%; border-radius: 3px; background: #185FA5; transition: width 0.4s ease; }
+
+@media (max-width: 720px) {
+  .main { grid-template-columns: 1fr; }
+  .stages-row { grid-template-columns: 1fr; }
+  .dim-grid { grid-template-columns: 1fr; }
+  body { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="app-title">곱셈 프랙탈 생성기</div>
+  <div class="app-sub">셀을 클릭하면 파랗게 켜집니다 1단계를 입력하면 2·3단계와 차원 분석이 자동 생성됩니다.</div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="main">
+    <div class="left-panel">
+      <div class="plabel">1단계 행렬</div>
+      <div class="cell-grid" id="cellGrid"></div>
+      <div class="plabel">프리셋</div>
+      <div class="presets" id="presets"></div>
+      <button class="clear-btn" onclick="clearAll()">전체 지우기</button>
+      <div class="plabel">색상</div>
+      <div class="color-row"><label>셀 색상</label><input type="color" id="cellColor" value="#1877c8" oninput="generateAll()"></div>
+      <div class="color-row"><label>배경 색상</label><input type="color" id="bgColor" value="#f0f4fa" oninput="generateAll()"></div>
+      <button class="gen-btn" onclick="generateAll()">전체 생성</button>
+    </div>
+
+    <div class="right-panel">
+
+      <div class="card">
+        <div class="card-title">단계별 프랙탈</div>
+        <div class="stages-row">
+          <div class="stage-box">
+            <div class="stage-label">1단계</div>
+            <div class="canvas-container" id="wrap1"><canvas id="fc1"></canvas></div>
+            <button class="dl-btn" onclick="downloadCanvas('fc1',1)">PNG 저장</button>
+          </div>
+          <div class="stage-box">
+            <div class="stage-label">2단계</div>
+            <div class="canvas-container" id="wrap2"><canvas id="fc2"></canvas></div>
+            <button class="dl-btn" onclick="downloadCanvas('fc2',2)">PNG 저장</button>
+          </div>
+          <div class="stage-box">
+            <div class="stage-label">3단계</div>
+            <div class="canvas-container" id="wrap3"><canvas id="fc3"></canvas></div>
+            <button class="dl-btn" onclick="downloadCanvas('fc3',3)">PNG 저장</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">단계별 개수와 넓이</div>
+        <table class="stat-table">
+          <thead>
+            <tr>
+              <th>단계</th>
+              <th>개수</th>
+              <th>한 개 넓이</th>
+              <th>단계별 넓이</th>
+            </tr>
+          </thead>
+          <tbody id="statBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">차원 분석</div>
+        <div class="dim-grid">
+          <div class="dim-card">
+            <div class="dim-card-title">자기닮음 차원</div>
+            <div class="dim-value" id="selfSimDim">—</div>
+            <div class="dim-formula" id="selfSimFormula">D = log N / log r</div>
+            <div class="dim-bar"><div class="dim-fill" id="selfSimBar" style="width:0%"></div></div>
+          </div>
+          <div class="dim-card">
+            <div class="dim-card-title">상자 차원</div>
+            <div class="dim-value" id="boxDim">—</div>
+            <div class="dim-formula" id="boxFormula">D = log N(ε) / log(1/ε)</div>
+            <div class="dim-bar"><div class="dim-fill" id="boxBar" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const SIZES = [3,4,5,6,7,8,9];
+let curSize = 3;
+let matrices = {};
+SIZES.forEach(s => { matrices[s] = Array.from({length:s}, () => new Array(s).fill(0)); });
+
+const presetsPerSize = {
+  3:['시어핀스키','십자형','대각선','모서리'],
+  4:['전체','테두리','체커','대각선'],
+  5:['전체','테두리','십자','중앙빈'],
+  6:['전체','테두리','체커','대각선'],
+  7:['전체','테두리','십자','중앙빈'],
+  8:['전체','테두리','체커','점프'],
+  9:['전체','테두리','십자','코너'],
+};
+
+function getPresetMatrix(name, size) {
+  const m = Array.from({length:size}, () => new Array(size).fill(0));
+  if (size === 3) {
+    const p = {'시어핀스키':[[1,1,1],[1,0,1],[1,1,1]],'십자형':[[0,1,0],[1,1,1],[0,1,0]],'대각선':[[1,0,1],[0,1,0],[1,0,1]],'모서리':[[1,0,1],[0,0,0],[1,0,1]]};
+    return p[name] ? p[name].map(r=>[...r]) : null;
+  }
+  if (name==='전체') return m.map(r=>r.fill(1));
+  if (name==='테두리') { for(let i=0;i<size;i++) for(let j=0;j<size;j++) if(i===0||i===size-1||j===0||j===size-1) m[i][j]=1; return m; }
+  if (name==='체커') { for(let i=0;i<size;i++) for(let j=0;j<size;j++) m[i][j]=(i+j)%2; return m; }
+  if (name==='십자') { const mid=Math.floor(size/2); for(let i=0;i<size;i++){m[mid][i]=1;m[i][mid]=1;} return m; }
+  if (name==='중앙빈') { m.forEach(r=>r.fill(1)); const s2=Math.floor(size/3),e=size-s2; for(let i=s2;i<e;i++) for(let j=s2;j<e;j++) m[i][j]=0; return m; }
+  if (name==='대각선') { for(let i=0;i<size;i++){m[i][i]=1;m[i][size-1-i]=1;} return m; }
+  if (name==='점프') { for(let i=0;i<size;i++) for(let j=0;j<size;j++) if((i+j)%3!==1) m[i][j]=1; return m; }
+  if (name==='코너') { [[0,0],[0,size-1],[size-1,0],[size-1,size-1]].forEach(([r,c])=>m[r][c]=1); return m; }
+  return null;
+}
+
+function buildTabs() {
+  const el = document.getElementById('tabs'); el.innerHTML = '';
+  SIZES.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'tab-btn' + (s===curSize?' on':'');
+    b.textContent = s+'×'+s;
+    b.onclick = () => switchSize(s);
+    el.appendChild(b);
+  });
+}
+
+function switchSize(s) {
+  curSize = s;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('on', SIZES[i]===s));
+  buildCellGrid(); buildPresets(); generateAll();
+}
+
+function buildCellGrid() {
+  const el = document.getElementById('cellGrid');
+  const s = curSize;
+  // 5×5 이상에서 셀 크기를 줄여 왼쪽 패널이 좁아지도록
+  const cellPx = s <= 4 ? 28 : s <= 6 ? 22 : s <= 7 ? 18 : 15;
+  document.documentElement.style.setProperty('--cell-px', cellPx + 'px');
+  el.style.gridTemplateColumns = `repeat(${s}, ${cellPx}px)`;
+  el.innerHTML = '';
+  const mat = matrices[s];
+  let isDragging = false, dragValue = 0;
+  for (let r=0; r<s; r++) for (let c=0; c<s; c++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (mat[r][c]?' on':'');
+    cell.dataset.r = r; cell.dataset.c = c;
+    cell.addEventListener('mousedown', function(e) {
+      e.preventDefault(); isDragging = true;
+      dragValue = matrices[curSize][+this.dataset.r][+this.dataset.c] ? 0 : 1;
+      toggleCell(this, +this.dataset.r, +this.dataset.c, dragValue);
+      generateAll();
+    });
+    cell.addEventListener('mouseenter', function() {
+      if (!isDragging) return;
+      toggleCell(this, +this.dataset.r, +this.dataset.c, dragValue);
+      generateAll();
+    });
+    el.appendChild(cell);
+  }
+  document.addEventListener('mouseup', () => { isDragging = false; });
+}
+
+function toggleCell(cellEl, r, c, val) {
+  const v = (val !== undefined) ? val : (matrices[curSize][r][c] ? 0 : 1);
+  matrices[curSize][r][c] = v;
+  cellEl.classList.toggle('on', v === 1);
+}
+
+function buildPresets() {
+  const el = document.getElementById('presets'); el.innerHTML = '';
+  (presetsPerSize[curSize]||[]).forEach(name => {
+    const b = document.createElement('button');
+    b.className = 'preset-btn'; b.textContent = name;
+    b.onclick = () => { const m = getPresetMatrix(name, curSize); if(m){matrices[curSize]=m;buildCellGrid();generateAll();} };
+    el.appendChild(b);
+  });
+}
+
+function clearAll() {
+  matrices[curSize] = Array.from({length:curSize}, () => new Array(curSize).fill(0));
+  buildCellGrid(); generateAll();
+}
+
+function buildFractal(base, depth) {
+  const s = base.length;
+  if (depth === 1) return base.map(r=>[...r]);
+  const sub = buildFractal(base, depth-1);
+  const n = sub.length;
+  const size = n * s;
+  const result = Array.from({length:size}, () => new Array(size).fill(0));
+  for (let br=0;br<s;br++) for (let bc=0;bc<s;bc++) {
+    if (!base[br][bc]) continue;
+    for (let r=0;r<n;r++) for (let c=0;c<n;c++) result[br*n+r][bc*n+c] = sub[r][c];
+  }
+  return result;
+}
+
+// 단계별로 캔버스 최적 셀 크기를 다르게 적용
+function getCellSize(gridN, depth) {
+  const isMid  = curSize >= 6 && curSize < 7; // 6×6
+  const isLarge = curSize >= 7;               // 7×7~9×9
+  let maxWidths, maxCell1, maxCell2, maxCell3;
+  if (isLarge) {
+    maxWidths = { 1: 70, 2: 120, 3: 500 };
+    maxCell1 = 14; maxCell2 = 12; maxCell3 = 7;
+  } else if (isMid) {
+    maxWidths = { 1: 90, 2: 200, 3: 280 };
+    maxCell1 = 18; maxCell2 = 20; maxCell3 = 6;
+  } else {
+    maxWidths = { 1: 140, 2: 180, 3: 260 };
+    maxCell1 = 36; maxCell2 = 14; maxCell3 = 6;
+  }
+  const maxW = maxWidths[depth] || 200;
+  const maxCell = depth === 1 ? maxCell1 : (depth === 2 ? maxCell2 : maxCell3);
+  return Math.max(1, Math.min(maxCell, Math.floor(maxW / gridN)));
+}
+
+function drawStage(canvasId, base, depth) {
+  const grid = buildFractal(base, depth);
+  const n = grid.length;
+  const cellColor = document.getElementById('cellColor').value;
+  const bgColor = document.getElementById('bgColor').value;
+  const canvas = document.getElementById(canvasId);
+  const container = canvas.parentElement;
+  const pad = 10;
+  const maxCs = getCellSize(n, depth);
+  // 캔버스는 실제 그려지는 크기(drawn)로만 설정 → CSS width:100%가 컨테이너에 맞게 scale
+  const cs    = maxCs;
+  const drawn = n * cs;
+  canvas.width  = drawn;
+  canvas.height = drawn;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, drawn, drawn);
+  ctx.fillStyle = cellColor;
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++)
+    if(grid[r][c]) ctx.fillRect(c*cs, r*cs, cs, cs);
+  let filled = 0;
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++) if(grid[r][c]) filled++;
+  return filled;
+}
+
+function countCells(base, depth) {
+  const grid = buildFractal(base, depth);
+  let filled = 0;
+  for (let r=0;r<grid.length;r++) for (let c=0;c<grid[0].length;c++) if(grid[r][c]) filled++;
+  return filled;
+}
+
+function generateAll() {
+  // 7×7 이상: 2단계 여백 최소화, 3단계 공간 확대
+  const stagesRow = document.querySelector('.stages-row');
+  const wrap2 = document.getElementById('wrap2');
+  const wrap1 = document.getElementById('wrap1');
+  const wrap3 = document.getElementById('wrap3');
+  // wrap 고정 height 제거 → canvas 정사각형이 자동으로 높이를 결정
+  wrap1.style.height = ''; wrap2.style.height = ''; wrap3.style.height = '';
+  wrap2.style.padding = ''; wrap3.style.padding = '';
+  if (curSize >= 7) {
+    stagesRow.style.gridTemplateColumns = '0.55fr 1fr 3.2fr';
+    wrap2.style.padding = '3px';
+    wrap3.style.padding = '6px';
+  } else if (curSize >= 6) {
+    stagesRow.style.gridTemplateColumns = '0.7fr 1.6fr 2.2fr';
+  } else if (curSize >= 5) {
+    stagesRow.style.gridTemplateColumns = '1fr 1.3fr 1.9fr';
+  } else {
+    stagesRow.style.gridTemplateColumns = '1fr 1.3fr 1.9fr';
+  }
+  const base = matrices[curSize];
+  const s = curSize;
+  const N = base.flat().reduce((a,v) => a+v, 0);
+
+  drawStage('fc1', base, 1);
+  drawStage('fc2', base, 2);
+  drawStage('fc3', base, 3);
+
+  // 단계별 통계 테이블
+  const tbody = document.getElementById('statBody');
+  tbody.innerHTML = '';
+  const maxStage = 4;
+  for (let n=0; n<=maxStage; n++) {
+    const tr = document.createElement('tr');
+    const isLast = (n === maxStage);
+    const stageLabel = isLast ? 'n' : String(n);
+    const countLabel = n===0 ? '1' : (isLast ? `N<sup>n</sup>` : (n===1 ? String(N) : `${N}<sup>${n}</sup>`));
+    const areaLabel  = n===0 ? '1' : (isLast ? `(1/${s}<sup>2</sup>)<sup>n</sup>` : `(1/${s}<sup>2</sup>)<sup>${n}</sup>`);
+    const totalLabel = n===0 ? '1' : (isLast ? `(${N}/${s*s})<sup>n</sup>` : `(${N}/${s*s})<sup>${n}</sup>`);
+    tr.innerHTML = `<td class="hi">${stageLabel}</td><td>${countLabel}</td><td>${areaLabel}</td><td>${totalLabel}</td>`;
+    tbody.appendChild(tr);
+  }
+
+  // 차원 계산
+  if (N > 0 && s > 1) {
+    const selfSim = (Math.log(N) / Math.log(s)).toFixed(4);
+    document.getElementById('selfSimDim').textContent = selfSim;
+    document.getElementById('selfSimFormula').innerHTML =
+      `D = log ${N} / log ${s}<br>= ${(Math.log(N)/Math.LN10).toFixed(4)} / ${(Math.log(s)/Math.LN10).toFixed(4)}<br>= <strong>${selfSim}</strong>`;
+
+    const n2 = countCells(base, 2);
+    const n3 = countCells(base, 3);
+    let boxD = '—';
+    if (n2 > 0 && n3 > 0 && n2 !== n3) {
+      boxD = (Math.log(n3 / n2) / Math.log(s)).toFixed(4);
+    }
+    document.getElementById('boxDim').textContent = boxD;
+    if (boxD !== '—') {
+      document.getElementById('boxFormula').innerHTML =
+        `D = (log ${n3} − log ${n2})<br>/ log ${s}<br>= <strong>${boxD}</strong>`;
+    }
+
+    document.getElementById('selfSimBar').style.width = Math.min(100, (parseFloat(selfSim)/2)*100) + '%';
+    document.getElementById('boxBar').style.width = (boxD !== '—' ? Math.min(100,(parseFloat(boxD)/2)*100) : 0) + '%';
+  } else {
+    document.getElementById('selfSimDim').textContent = '—';
+    document.getElementById('boxDim').textContent = '—';
+    document.getElementById('selfSimBar').style.width = '0%';
+    document.getElementById('boxBar').style.width = '0%';
+  }
+}
+
+function downloadCanvas(canvasId, stage) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas.width) { alert('먼저 프랙탈을 생성해 주세요.'); return; }
+  const a = document.createElement('a');
+  a.download = `fractal_${curSize}x${curSize}_stage${stage}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+buildTabs(); buildCellGrid(); buildPresets(); generateAll();
+</script>
+</body>
+</html>
